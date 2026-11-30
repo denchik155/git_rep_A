@@ -62,14 +62,31 @@ void loop() {
     }
     if (!digitalRead(BTN_RIGHT)) {
       inMenu = false;
-      delay(25);
+      apps[currentApp]();
+      delay(150);
     }
     drawMenu();
   } else {
-    apps[currentApp]();
     if (!digitalRead(BTN_LEFT)) {
-      inMenu = true;
-      delay(25);
+      if (currentApp != 3){
+        inMenu = true;
+        delay(150);
+      } else if (currentApp == 3) {
+        if (digitalRead(BTN_LEFT) == LOW){
+          unsigned long SH = millis();
+
+          while (digitalRead(BTN_LEFT) == LOW && (millis() - SH < 2000)) {
+            delay(10);
+          }
+          if (millis() - SH >= 2000){
+            inMenu = true;
+            while(digitalRead(BTN_LEFT) == LOW) delay(10);
+
+          }else if (millis() -SH >= 2000 && digitalRead(BTN_LEFT) == HIGH) {
+            inMenu = true;
+          }
+        }
+      }
     }
   }
 }

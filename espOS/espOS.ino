@@ -49,7 +49,6 @@ void drawMenu() {
   }
   oled.update();
 }
-
 void loop() {
   if (inMenu) {
     if (!digitalRead(BTN_UP)) {
@@ -58,7 +57,7 @@ void loop() {
     }
     if (!digitalRead(BTN_DOWN)) {
       currentApp = (currentApp + 1) % APP_COUNT;
-      delay(25);
+      delay(150);
     }
     if (!digitalRead(BTN_RIGHT)) {
       inMenu = false;
@@ -67,24 +66,24 @@ void loop() {
     }
     drawMenu();
   } else {
-    if (!digitalRead(BTN_LEFT)) {
-      if (currentApp != 3){
+    if (currentApp != 3) {
+      if (!digitalRead(BTN_LEFT)) {
         inMenu = true;
         delay(150);
-      } else if (currentApp == 3) {
-        if (digitalRead(BTN_LEFT) == LOW){
-          unsigned long SH = millis();
+      }
+    else {
+      if (digitalRead(BTN_LEFT) == LOW) {
+        unsigned long holdStart = millis();
 
-          while (digitalRead(BTN_LEFT) == LOW && (millis() - SH < 2000)) {
-            delay(10);
+        while (digitalRead(BTN_LEFT) == LOW) {
+          if (millis() - holdStart >= 2000) {
+            inMenu = true
+            while (digitalRead(BTN_LEFT) == LOW) {
+              delay(10);
+            }
+            break;
           }
-          if (millis() - SH >= 2000){
-            inMenu = true;
-            while(digitalRead(BTN_LEFT) == LOW) delay(10);
-
-          }else if (millis() -SH >= 2000 && digitalRead(BTN_LEFT) == HIGH) {
-            inMenu = true;
-          }
+          delay(10);
         }
       }
     }

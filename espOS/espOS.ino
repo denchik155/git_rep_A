@@ -1,74 +1,96 @@
-#include <GyverOLED.h>
+#include <Arduino.h>
 #include <Wire.h>
+#include <SPI.h>
+#include <SD.h>
+#include <GyverOLED.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <DNSServer.h>
+#include <Preferences.h>
 
 GyverOLED<SSD1306_128x64, OLED_BUFFER> oled;
+#define I2C_SDA 13
+#define I2C_SCL 7
 
-
-#define BTN_LEFT  1
-#define BTN_UP    2
-#define BTN_RIGHT 3
-#define BTN_DOWN  4
-
-#include "sd.h"
+#include "buttons.h"
+#include "ui.h"
+#include "storage.h"
+#include "net_text.h"
+#include "textview.h"
+#include "SDRead.h"
 #include "games.h"
 #include "usb200.h"
 #include "drower.h"
 
-int posX = 1;
-int posY = 1;
+struct App { const char* name; void (*run)(); };
+static const App APPS[] = {
+  {"1.ФАЙЛЫ",   sdReader},
+  {"2.ИГРЫ",   games},
+  {"3.USB200",  usb200},
+  {"4.РИСОВАЛКА",    drower},
+  {"5.ТЕКСТ",    textView},
+};
+static const int APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
+static const int MENU_VIS  = 5;
 
-typedef void (*AppFunction)();
-AppFunction apps[] = {sdReader, games, usb200, drower};
-const char* appNames[] = {"1.файлы", "2.игры", "3.usb200", "4.рисовалка"};
-const int APP_COUNT = sizeof(apps) / sizeof(apps[0]);
-
-int currentApp = 0;
-bool inMenu = true;
-
-void setup() {
-  pinMode(BTN_LEFT,  INPUT_PULLUP);
-  pinMode(BTN_UP,    INPUT_PULLUP);
-  pinMode(BTN_RIGHT, INPUT_PULLUP);
-  pinMode(BTN_DOWN,  INPUT_PULLUP);
-
-  Wire.begin(13, 7);
-  oled.init();
-  oled.clear();
-  oled.update();
-}
+static int  currentApp = 0;
+static int  menuTop    = 0;
+static bool menuDirty  = true;
 
 void drawMenu() {
   oled.clear();
-  oled.setScale(1);
-  oled.setCursor(0, 0);
-  oled.print("=====================");
-  for (int i = 0; i < APP_COUNT; i++) {
-    oled.setCursor(10, (i + 1) * 1);
-    oled.print(i == currentApp ? ">" : " ");
-    oled.print(appNames[i]);
+
+
+  if (currentApp < menuTop) menuTop = currentApp;
+  if (currentApp >= menuTop + MENU_VIS) menuTop = currentApp - MENU_VIS + 1;
+
+  for (int i = 0; i < MENU_VIS; i++) {
+    int idx = menuTop + i;
+    if (idx >= APP_COUNT) break;
+    oled.setCursor(2, i + 1);
+    oled.print(idx == currentApp ? '>' : ' ');
+    oled.print(APPS[idx].name);
+    if (idx == 4 && netText.length()) {
+      oled.setCursor(96, i + 1);
+      oled.print(netText.length());
+    }
   }
   oled.update();
 }
+
+void setup() {
+  Serial.begin(115200);
+  btn.begin();
+
+  Wire.begin(I2C_SDA, I2C_SCL);
+  Wire.setClock(400000);
+  oled.init();
+  oled.clear();
+ 
+  
+  
+
+  storageBegin();
+  randomSeed((uint32_t)esp_random());
+  netBegin();
+
+  menuDirty = true;
+}
+
 void loop() {
-  if (inMenu) {
-    if (!digitalRead(BTN_UP)) {
-      currentApp = (currentApp - 1 + APP_COUNT) % APP_COUNT;
-      delay(25);
-    }
-    if (!digitalRead(BTN_DOWN)) {
-      currentApp = (currentApp + 1) % APP_COUNT;
-      delay(150);
-    }
-    if (!digitalRead(BTN_RIGHT)) {
-      inMenu = false;
-      apps[currentApp]();
-      delay(150);
-    }
-    drawMenu();
-  } 
-  if(!digitalRead(BTN_LEFT)) {
-    inMenu = true;
-    apps[currentApp]();
-    delay(150);
+  btn.update();
+  netTask();
+
+  if (btn.repeat(B_UP))   { currentApp = (currentApp - 1 + APP_COUNT) % APP_COUNT; menuDirty = true; }
+  if (btn.repeat(B_DOWN)) { currentApp = (currentApp + 1) % APP_COUNT;             menuDirty = true; }
+
+  if (btn.pressed(B_RIGHT)) {
+    btnWaitRelease();
+    APPS[currentApp].run();         
+    btnWaitRelease();
+    menuDirty = true;
   }
+
+  if (menuDirty) { drawMenu(); menuDirty = false; }
+  delay(5);
 }

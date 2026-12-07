@@ -57,6 +57,7 @@ void drawMenu() {
   }
   oled.update();
 }
+<<<<<<< HEAD
 
 void setup() {
   Serial.begin(115200);
@@ -75,6 +76,47 @@ void setup() {
   netBegin();
 
   menuDirty = true;
+=======
+void loop() {
+  if (inMenu) {
+    if (!digitalRead(BTN_UP)) {
+      currentApp = (currentApp - 1 + APP_COUNT) % APP_COUNT;
+      delay(25);
+    }
+    if (!digitalRead(BTN_DOWN)) {
+      currentApp = (currentApp + 1) % APP_COUNT;
+      delay(150);
+    }
+    if (!digitalRead(BTN_RIGHT)) {
+      inMenu = false;
+      apps[currentApp]();
+      delay(150);
+    }
+    drawMenu();
+  } else {
+    if (currentApp != 3) {
+      if (!digitalRead(BTN_LEFT)) {
+        inMenu = true;
+        delay(150);
+      }
+    else {
+      if (digitalRead(BTN_LEFT) == LOW) {
+        unsigned long holdStart = millis();
+
+        while (digitalRead(BTN_LEFT) == LOW) {
+          if (millis() - holdStart >= 2000) {
+            inMenu = true
+            while (digitalRead(BTN_LEFT) == LOW) {
+              delay(10);
+            }
+            break;
+          }
+          delay(10);
+        }
+      }
+    }
+  }
+>>>>>>> 11e86b0d304d47476fbc038944933115f6fe32e1
 }
 
 void loop() {
